@@ -1,4 +1,5 @@
 import logging
+from multiprocessing.dummy import connection
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,10 +10,9 @@ from database import get_db_connection
 from errors import register_error_handlers
 from schemas import HistoryResponse, StationsResponse, SummaryResponse
 
-from pathlib import Path
 import pandas as pd
 
-from services.prediction_service import prepare_latest_features, predict
+from services import la_forecast_service, openaq, readings_history
 
 logging.basicConfig(
     level=logging.INFO,
@@ -162,10 +162,13 @@ def get_history(time_range: str):
 
 @app.get("/api/forecast")
 def get_forecast():
-    """Generate 24h, 48h and 72h PM2.5 forecasts for Gulberg."""
+    """PM2.5 forecasts for the Learning Alliance (DHA) sensor.
 
-    project_root = Path(__file__).resolve().parents[1]
-    data_path = project_root / "ml" / "data" / "raw" / "gulberg_pm25_latest.csv"
+    Horizons that failed the held-out test gate are returned as null with
+    a reason, never as a number.
+    """
+
+    data_path = la_forecast_service.LATEST_DATA_PATH
 
     if not data_path.exists():
         raise HTTPException(
@@ -178,7 +181,7 @@ def get_forecast():
     # Stale, incomplete or invalid readings are a data problem, not a
     # server bug: return 503 with the reason so the dashboard can show it.
     try:
-        features, latest_timestamp = prepare_latest_features(readings)
+        return la_forecast_service.forecast(readings)
     except ValueError as exc:
         logging.getLogger("lahore_api").warning("Forecast unavailable: %s", exc)
         raise HTTPException(
@@ -186,18 +189,188 @@ def get_forecast():
             detail=f"Forecast unavailable: {exc}",
         ) from exc
 
-    predictions = predict(features)
+@app.get("/api/readings/daily")
+def get_daily_readings(days: int = 7):
+    """Daily average PM2.5 from real OpenAQ readings (Learning Alliance sensor).
+
+    Unlike /api/history (sample data seeded into PostgreSQL), these are
+    actual sensor readings, refreshed hourly by the collector.
+    """
+    if not 1 <= days <= 10:
+        raise HTTPException(status_code=400, detail="days must be between 1 and 10.")
+
+    data_path = la_forecast_service.LATEST_DATA_PATH
+
+    if not data_path.exists():
+        raise HTTPException(
+            status_code=503,
+            detail="Recent air quality readings are unavailable.",
+        )
+
+    try:
+        return la_forecast_service.daily_averages(pd.read_csv(data_path), days)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Recent readings unavailable: {exc}",
+        ) from exc
+
+
+@app.get("/api/sensor-summary")
+def get_sensor_summary():
+    """Headline stats from real OpenAQ readings (Learning Alliance sensor).
+
+    /api/summary (sample stations seeded into PostgreSQL) is unchanged.
+    """
+    data_path = la_forecast_service.LATEST_DATA_PATH
+
+    if not data_path.exists():
+        raise HTTPException(
+            status_code=503,
+            detail="Recent air quality readings are unavailable.",
+        )
+
+    try:
+        return la_forecast_service.sensor_summary(pd.read_csv(data_path))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Sensor summary unavailable: {exc}",
+        ) from exc
+
+
+@app.get("/api/openaq/stations")
+def get_openaq_stations():
+    """Dashboard stations with their latest real OpenAQ PM2.5 reading.
+
+    Station names and coordinates come from the existing stations table
+    (read-only). Readings are cached for openaq.CACHE_TTL_SECONDS, so
+    frequent dashboard refreshes don't multiply OpenAQ requests. Each
+    reading keeps its measurement time and a status of live, stale
+    (older than openaq.STALE_AFTER_HOURS) or unavailable.
+    """
+    with get_db_connection() as connection:
+        rows = connection.execute(
+            "SELECT id, name, neighbourhood, lat, lng FROM stations ORDER BY id;"
+        ).fetchall()
+
+    readings, fetched_at = openaq.get_cached_readings()
+    by_station = {reading.station_id: reading for reading in readings}
+
+    stations = []
+    for station_id, name, neighbourhood, lat, lng in rows:
+        info = openaq.STATION_SENSORS.get(station_id)
+        reading = by_station.get(station_id)
+
+        stations.append({
+            "id": station_id,
+            "name": name,
+            "neighbourhood": neighbourhood,
+            "lat": lat,
+            "lng": lng,
+            "sensor_id": info["sensor_id"] if info else None,
+            "source_name": openaq.source_label(info) if info else None,
+            "pm25": reading.pm25 if reading else None,
+            "measured_at": reading.measured_at if reading else None,
+            "age_hours": reading.age_hours if reading else None,
+            "status": reading.status if reading else "unavailable",
+            "error": reading.error if reading else "No OpenAQ sensor is mapped to this station.",
+            **openaq.sensor_details(info),
+        })
+
+    counts = {status: sum(s["status"] == status for s in stations)
+              for status in ("live", "stale", "unavailable")}
 
     return {
-        "station": "Gulberg III",
-        "latest_reading": latest_timestamp.isoformat(),
-        "current_pm25": float(features.iloc[0]["pm25"]),
-        "unit": "µg/m³",
-        "forecasts": {
-            "24h": round(predictions["24h"], 2),
-            "48h": round(predictions["48h"], 2),
-            "72h": round(predictions["72h"], 2),
-        },
         "data_source": "OpenAQ",
-        "model": "HistGradientBoostingRegressor",
+        "fetched_at": fetched_at.isoformat(),
+        "cache_ttl_seconds": openaq.CACHE_TTL_SECONDS,
+        "stale_after_hours": openaq.STALE_AFTER_HOURS,
+        "counts": counts,
+        "stations": stations,
+    }
+
+
+@app.get("/api/readings/history/{time_range}")
+def get_readings_history(time_range: str, station_id: int = 2):
+    """Real PM2.5 history for one station from stored OpenAQ readings.
+
+    weekly: last 7 days (daily averages) · monthly: last 30 days (daily)
+    · yearly: last 12 months (monthly averages). Days and months follow
+    Lahore local time. /api/history/{range} (sample data) is unchanged.
+    """
+    if time_range not in readings_history.HISTORY_RANGES:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid time range. Use weekly, monthly, or yearly.",
+        )
+
+    with get_db_connection() as connection:
+        station = connection.execute(
+            "SELECT id, name, neighbourhood FROM stations WHERE id = %s",
+            (station_id,),
+        ).fetchone()
+
+        if station is None:
+            raise HTTPException(status_code=404, detail=f"Station {station_id} not found.")
+
+        # Only the station's current sensor: readings from a sensor it used
+        # before (e.g. Gulberg III before the CERP Office proxy) are not mixed in
+        info = openaq.STATION_SENSORS.get(station_id)
+        if info is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No OpenAQ sensor configured for station {station_id}.",
+            )
+
+        # Must stay inside the "with" block: the connection closes after it
+        result = readings_history.history(
+            connection,
+            station_id,
+            time_range,
+            sensor_id=info["sensor_id"],
+        )
+
+    return {
+        "data_source": "OpenAQ",
+        "station": {
+            "id": station[0],
+            "name": station[1],
+            "neighbourhood": station[2],
+            "sensor_id": info["sensor_id"] if info else None,
+            "source_name": openaq.source_label(info) if info else None,
+            **openaq.sensor_details(info),
+        },
+        **result,
+    }
+
+
+@app.get("/api/readings/stations")
+def get_readings_stations():
+    """Stations that have stored readings, for the History page selector."""
+    with get_db_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT s.id, s.name, COUNT(r.id), MIN(r.measured_at), MAX(r.measured_at)
+            FROM stations s
+            LEFT JOIN pm25_readings r ON r.station_id = s.id
+            GROUP BY s.id, s.name
+            ORDER BY s.id
+            """
+        ).fetchall()
+
+    return {
+        "stations": [
+            {
+                "id": row[0],
+                "name": row[1],
+                "source_name": openaq.source_label(openaq.STATION_SENSORS[row[0]])
+                if row[0] in openaq.STATION_SENSORS else None,
+                **openaq.sensor_details(openaq.STATION_SENSORS.get(row[0])),
+                "readings": row[2],
+                "first_reading": row[3].isoformat() if row[3] else None,
+                "last_reading": row[4].isoformat() if row[4] else None,
+            }
+            for row in rows
+        ]
     }

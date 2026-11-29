@@ -38,6 +38,27 @@ CREATE TABLE IF NOT EXISTS historical_readings (
 """
 
 
+# Real hourly PM2.5 measurements (one row per sensor per hour).
+# measured_at is the start of the measured hour in UTC. The UNIQUE rule
+# means collecting the same hour again never creates a duplicate.
+CREATE_READINGS_TABLE = """
+CREATE TABLE IF NOT EXISTS pm25_readings (
+    id          BIGSERIAL PRIMARY KEY,
+    station_id  INTEGER NOT NULL REFERENCES stations(id),
+    sensor_id   INTEGER NOT NULL,
+    measured_at TIMESTAMPTZ NOT NULL,
+    pm25        REAL NOT NULL CHECK (pm25 >= 0),
+    source      TEXT NOT NULL DEFAULT 'OpenAQ',
+    fetched_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (sensor_id, measured_at)
+);
+
+-- History queries filter by station and time range
+CREATE INDEX IF NOT EXISTS pm25_readings_station_time
+    ON pm25_readings (station_id, measured_at);
+"""
+
+
 def create_database_if_missing() -> None:
     """Connect to the default 'postgres' database and create ours if needed."""
     params = conninfo_to_dict(DATABASE_URL)
@@ -61,6 +82,7 @@ def create_tables_and_seed() -> None:
     with get_connection() as conn:
         conn.execute(CREATE_STATIONS_TABLE)
         conn.execute(CREATE_HISTORY_TABLE)
+        conn.execute(CREATE_READINGS_TABLE)
         seed_stations(conn)
         seed_history(conn)
 
