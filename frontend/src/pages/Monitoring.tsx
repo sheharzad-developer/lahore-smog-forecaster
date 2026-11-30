@@ -1,31 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
 import StationTable from "../components/StationTable";
-import api, { getApiErrorMessage } from "../services/api";
+import {
+  getApiErrorMessage,
+  getOpenAQStations,
+  type OpenAQStationsResponse,
+  type ReadingStatus,
+} from "../services/api";
 import ErrorMessage from "../components/ErrorMessage";
-import type { Station } from "../types/station";
+
+type StatusFilter = "All" | ReadingStatus;
+type SortOrder = "none" | "high" | "low";
+
+const stationsPerPage = 3;
 
 const Monitoring = () => {
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("All");
-  const [sortOrder, setSortOrder] = useState("none");
+  const [status, setStatus] = useState<StatusFilter>("All");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("none");
   const [currentPage, setCurrentPage] = useState(1);
-  const [stations, setStations] = useState<Station[]>([]);
+  const [data, setData] = useState<OpenAQStationsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const totalStations = stations.length;
-
-  const onlineStations = stations.filter(
-    (station) => station.status === "Online",
-  ).length;
-
-  const offlineStations = stations.filter(
-    (station) => station.status === "Offline",
-  ).length;
+  const stations = data?.stations ?? [];
 
   const filteredStations = stations
     .filter((station) => {
-      const matchesSearch = `${station.name} ${station.neighbourhood}`
+      const matchesSearch = `${station.name} ${station.neighbourhood} ${station.source_name ?? ""}`
         .toLowerCase()
         .includes(search.toLowerCase());
 
@@ -34,22 +35,18 @@ const Monitoring = () => {
       return matchesSearch && matchesStatus;
     })
     .sort((a, b) => {
-      if (sortOrder === "high") {
-        return b.pm25 - a.pm25;
-      }
-
-      if (sortOrder === "low") {
-        return a.pm25 - b.pm25;
-      }
-
-      return 0;
+      if (sortOrder === "none") return 0;
+      // Stations without a reading always go last
+      if (a.pm25 === null) return 1;
+      if (b.pm25 === null) return -1;
+      return sortOrder === "high" ? b.pm25 - a.pm25 : a.pm25 - b.pm25;
     });
 
-  const stationsPerPage = 3;
+  const totalPages = Math.max(Math.ceil(filteredStations.length / stationsPerPage), 1);
 
-  const totalPages = Math.ceil(filteredStations.length / stationsPerPage);
-
-  const startIndex = (currentPage - 1) * stationsPerPage;
+  // A filter can shrink the list below the current page; never show an empty page
+  const page = Math.min(currentPage, totalPages);
+  const startIndex = (page - 1) * stationsPerPage;
 
   const paginatedStations = filteredStations.slice(
     startIndex,
@@ -60,13 +57,10 @@ const Monitoring = () => {
     setLoading(true);
     setError(null);
 
-    api
-      .get<{ stations: Station[] }>("/api/stations")
-      .then((response) => {
-        setStations(response.data.stations);
-      })
+    getOpenAQStations()
+      .then(setData)
       .catch((err) => {
-        console.error("Stations API error:", err);
+        console.error("OpenAQ stations API error:", err);
         setError(getApiErrorMessage(err));
       })
       .finally(() => {
@@ -82,10 +76,13 @@ const Monitoring = () => {
     return <div className="monitoring-page">Loading stations...</div>;
   }
 
-  if (error) {
+  if (error || !data) {
     return (
       <div className="monitoring-page">
-        <ErrorMessage message={error} onRetry={loadStations} />
+        <ErrorMessage
+          message={error ?? "No station data available."}
+          onRetry={loadStations}
+        />
       </div>
     );
   }
@@ -93,22 +90,25 @@ const Monitoring = () => {
   return (
     <div className="monitoring-page">
       <h2>Live Monitoring Stations</h2>
-      <p>Search, filter and sort monitoring stations.</p>
+      <p>
+        Latest PM2.5 readings from {data.data_source} sensors. Search, filter
+        and sort monitoring stations.
+      </p>
 
       <div className="station-summary">
         <div>
-          <h3>{totalStations}</h3>
+          <h3>{stations.length}</h3>
           <p>Total Stations</p>
         </div>
 
         <div>
-          <h3>{onlineStations}</h3>
-          <p>Online Stations</p>
+          <h3>{data.counts.live}</h3>
+          <p>Live Readings</p>
         </div>
 
         <div>
-          <h3>{offlineStations}</h3>
-          <p>Offline Stations</p>
+          <h3>{data.counts.stale + data.counts.unavailable}</h3>
+          <p>Stale or Unavailable</p>
         </div>
       </div>
 
@@ -124,20 +124,21 @@ const Monitoring = () => {
 
         <select
           className="station-select"
-          aria-label="Filter by status"
+          aria-label="Filter by reading status"
           value={status}
-          onChange={(event) => setStatus(event.target.value)}
+          onChange={(event) => setStatus(event.target.value as StatusFilter)}
         >
           <option value="All">All Stations</option>
-          <option value="Online">Online</option>
-          <option value="Offline">Offline</option>
+          <option value="live">Live</option>
+          <option value="stale">Stale</option>
+          <option value="unavailable">Unavailable</option>
         </select>
 
         <select
           className="station-select"
           aria-label="Sort by PM2.5"
           value={sortOrder}
-          onChange={(event) => setSortOrder(event.target.value)}
+          onChange={(event) => setSortOrder(event.target.value as SortOrder)}
         >
           <option value="none">Default Order</option>
           <option value="high">Highest PM2.5</option>
@@ -149,19 +150,19 @@ const Monitoring = () => {
 
       <div className="pagination">
         <button
-          disabled={currentPage === 1}
-          onClick={() => setCurrentPage(currentPage - 1)}
+          disabled={page === 1}
+          onClick={() => setCurrentPage(page - 1)}
         >
           Previous
         </button>
 
         <span>
-          Page {currentPage} of {Math.max(totalPages, 1)}
+          Page {page} of {totalPages}
         </span>
 
         <button
-          disabled={currentPage >= totalPages}
-          onClick={() => setCurrentPage(currentPage + 1)}
+          disabled={page >= totalPages}
+          onClick={() => setCurrentPage(page + 1)}
         >
           Next
         </button>
@@ -189,8 +190,14 @@ const Monitoring = () => {
         </span>
       </div>
 
-      <p className="demo-notice">
-        Demonstration data only. These are not live readings.
+      <p className="history-source-note">
+        Source: {data.data_source}, fetched at{" "}
+        {new Date(data.fetched_at).toLocaleTimeString()}. Readings older than{" "}
+        {data.stale_after_hours} hours are marked stale and shown without a
+        severity colour. Each station uses the nearest OpenAQ sensor; Gulberg
+        uses CERP Office and Walled City uses Civil Secretariat as proxies. All
+        are low-cost sensors (AirGradient or Hawanama/AirVisual), not
+        reference-grade monitors, and the two networks can read differently.
       </p>
     </div>
   );

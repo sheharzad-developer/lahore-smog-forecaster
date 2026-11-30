@@ -1,0 +1,109 @@
+{
+  "version": "v2",
+  "station": {
+    "name": "Model Town",
+    "station_id": 4,
+    "sensor_id": 13192746,
+    "key": "model_town"
+  },
+  "horizons": {
+    "24": {
+      "model_file": "model_town_v2_24h.pkl",
+      "model": "hgb_regularized",
+      "target_mode": "change",
+      "feature_set": "extended",
+      "features": [
+        "pm25",
+        "pm25_lag_1",
+        "pm25_lag_3",
+        "pm25_lag_6",
+        "pm25_lag_24",
+        "pm25_rolling_3h",
+        "pm25_rolling_6h",
+        "pm25_rolling_24h",
+        "hour_sin",
+        "hour_cos",
+        "day_of_week_sin",
+        "day_of_week_cos",
+        "month_sin",
+        "month_cos",
+        "pm25_change_1h",
+        "pm25_change_24h",
+        "pm25_rolling_72h",
+        "pm25_rolling_168h",
+        "pm25_rolling_std_24h"
+      ],
+      "training_rows": 7018,
+      "training_range": [
+        "2025-06-08 16:00:00+00:00",
+        "2026-09-05 16:00:00+00:00"
+      ],
+      "walk_forward": {
+        "pooled_improvement_pct": 2.96,
+        "smog_season_improvement_pct": 0.57,
+        "folds_beating_persistence": "8/10"
+      },
+      "available": true,
+      "test": {
+        "rows": 1804,
+        "mae": 32.97,
+        "rmse": 46.23,
+        "r2": 0.5512,
+        "persistence_mae": 35.8,
+        "improvement_over_persistence_pct": 7.89,
+        "months_beating_persistence": "3/3"
+      }
+    },
+    "48": {
+      "model_file": "model_town_v2_48h.pkl",
+      "model": "hgb_original",
+      "target_mode": "change",
+      "feature_set": "extended",
+      "features": [
+        "pm25",
+        "pm25_lag_1",
+        "pm25_lag_3",
+        "pm25_lag_6",
+        "pm25_lag_24",
+        "pm25_rolling_3h",
+        "pm25_rolling_6h",
+        "pm25_rolling_24h",
+        "hour_sin",
+        "hour_cos",
+        "day_of_week_sin",
+        "day_of_week_cos",
+        "month_sin",
+        "month_cos",
+        "pm25_change_1h",
+        "pm25_change_24h",
+        "pm25_rolling_72h",
+        "pm25_rolling_168h",
+        "pm25_rolling_std_24h"
+      ],
+      "training_rows": 6992,
+      "training_range": [
+        "2025-06-08 16:00:00+00:00",
+        "2026-09-05 16:00:00+00:00"
+      ],
+      "walk_forward": {
+        "pooled_improvement_pct": 6.76,
+        "smog_season_improvement_pct": 1.81,
+        "folds_beating_persistence": "8/10"
+      },
+      "available": true,
+      "test": {
+        "rows": 1791,
+        "mae": 36.66,
+        "rmse": 51.43,
+        "r2": 0.451,
+        "persistence_mae": 39.47,
+        "improvement_over_persistence_pct": 7.1,
+        "months_beating_persistence": "3/3"
+      }
+    },
+    "72": {
+      "available": false,
+      "reason": "No configuration met the walk-forward selection rule."
+    }
+  }
+}

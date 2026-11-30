@@ -1075,6 +1075,34 @@
   font-size: 12px;
 }
 
+.sensor-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sensor-status-fresh {
+  color: #166534;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+}
+
+.sensor-status-delayed {
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+}
+
+.sensor-status-stale {
+  color: #991b1b;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+}
+
 .forecast-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1113,6 +1141,27 @@
   font-size: 12px;
 }
 
+.chart-note {
+  display: block;
+  margin-top: 12px;
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.forecast-card-unavailable {
+  background: #f3f4f6;
+  border-style: dashed;
+}
+
+.forecast-card-unavailable strong {
+  color: #9ca3af;
+  font-size: 20px;
+}
+
+.forecast-card-unavailable small {
+  line-height: 1.4;
+}
+
 .forecast-disclaimer {
   margin-top: 20px;
   padding-top: 14px;
@@ -1147,4 +1196,211 @@
   .forecast-current strong {
     font-size: 26px;
   }
+}
+
+.sensor-source-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: #eef4ff;
+  border: 1px solid #d5e3ff;
+  border-radius: 10px;
+}
+
+.sensor-source-label span {
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.sensor-source-label strong {
+  color: #1e293b;
+  font-size: 14px;
+}
+
+.sensor-source-label small {
+  color: #64748b;
+  font-size: 12px;
+}
+/* Map status filter */
+
+.map-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.map-filter span {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+/* Map summary cards and air quality badge */
+
+.map-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.summary-card {
+  padding: 18px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+
+.summary-card h3 {
+  margin-bottom: 8px;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.summary-card p {
+  color: #172b4d;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Colours match the map legend */
+.air-quality-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 14px !important;
+  color: white !important;
+}
+
+.air-quality-badge.good { background: #16a34a; }
+.air-quality-badge.moderate { background: #d97706; }
+.air-quality-badge.unhealthy { background: #ea580c; }
+.air-quality-badge.high { background: #dc2626; }
+.air-quality-badge.no-data { background: #6b7280; }
+
+@media (max-width: 900px) {
+  .map-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .map-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.map-filter .map-refresh-error {
+  color: #b45309;
+}
+
+/* Map legend: old or missing readings (dashed, like their markers) */
+.legend-color.stale {
+  background: #9ca3af;
+  border: 2px dashed #374151;
+}
+
+.legend-color.unavailable {
+  background: #ffffff;
+  border: 2px dashed #6b7280;
+}
+
+/* Station readings table (map page) */
+
+.station-readings {
+  margin: 20px 0;
+  padding: 18px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+
+.station-readings h3 {
+  margin-bottom: 12px;
+  color: #172b4d;
+  font-size: 16px;
+}
+
+/* Scroll sideways on phones instead of squashing the columns */
+.station-readings-scroll {
+  overflow-x: auto;
+}
+
+.station-readings table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.station-readings th,
+.station-readings td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #f1f5f9;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.station-readings th {
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.reading-status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.reading-status-live {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.reading-status-stale {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.reading-status-unavailable {
+  color: #4b5563;
+  background: #f3f4f6;
+}
+
+/* History page: real-data notes */
+
+.history-coverage-note {
+  margin-top: 12px;
+  color: #b45309;
+  font-size: 12px;
+}
+
+.history-source-note {
+  margin-top: 16px;
+  color: #6b7280;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Monitoring table: real readings */
+
+.pm25-badge.old {
+  color: #4b5563;
+  background: #e5e7eb;
+}
+
+.station-source {
+  display: block;
+  margin-top: 2px;
+  color: #6b7280;
+  font-size: 11px;
 }

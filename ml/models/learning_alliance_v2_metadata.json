@@ -1,0 +1,118 @@
+{
+  "version": "v2",
+  "sensor": {
+    "name": "Learning Alliance Intl. DHA",
+    "sensor_id": 13154528,
+    "location_id": 4527173
+  },
+  "features": [
+    "pm25",
+    "pm25_lag_1",
+    "pm25_lag_3",
+    "pm25_lag_6",
+    "pm25_lag_24",
+    "pm25_rolling_3h",
+    "pm25_rolling_6h",
+    "pm25_rolling_24h",
+    "hour_sin",
+    "hour_cos",
+    "day_of_week_sin",
+    "day_of_week_cos",
+    "month_sin",
+    "month_cos",
+    "pm25_change_1h",
+    "pm25_change_24h",
+    "pm25_rolling_72h",
+    "pm25_rolling_168h",
+    "pm25_rolling_std_24h"
+  ],
+  "horizons": {
+    "24": {
+      "model_file": "learning_alliance_v2_24h.pkl",
+      "model": "random_forest",
+      "target_mode": "change",
+      "training_rows": 7800,
+      "training_range": [
+        "2025-05-31 15:00:00+00:00",
+        "2026-09-03 01:00:00+00:00"
+      ],
+      "walk_forward": {
+        "pooled_improvement_pct": 8.26,
+        "smog_season_improvement_pct": 5.6,
+        "folds_beating_persistence": "9/10"
+      },
+      "available": true,
+      "test": {
+        "rows": 1807,
+        "range": [
+          "2026-09-09 02:00:00+00:00",
+          "2026-11-26 14:00:00+00:00"
+        ],
+        "mae": 38.32,
+        "rmse": 55.14,
+        "r2": 0.5296,
+        "persistence_mae": 39.22,
+        "improvement_over_persistence_pct": 2.3,
+        "months_beating_persistence": "2/3"
+      }
+    },
+    "48": {
+      "model_file": "learning_alliance_v2_48h.pkl",
+      "model": "hgb_original",
+      "target_mode": "change",
+      "training_rows": 7703,
+      "training_range": [
+        "2025-05-31 17:00:00+00:00",
+        "2026-09-03 01:00:00+00:00"
+      ],
+      "walk_forward": {
+        "pooled_improvement_pct": 9.03,
+        "smog_season_improvement_pct": 6.01,
+        "folds_beating_persistence": "9/10"
+      },
+      "available": false,
+      "test": {
+        "rows": 1783,
+        "range": [
+          "2026-09-09 02:00:00+00:00",
+          "2026-11-25 14:00:00+00:00"
+        ],
+        "mae": 45.89,
+        "rmse": 65.55,
+        "r2": 0.3423,
+        "persistence_mae": 44.82,
+        "improvement_over_persistence_pct": -2.38,
+        "months_beating_persistence": "2/3"
+      }
+    },
+    "72": {
+      "model_file": "learning_alliance_v2_72h.pkl",
+      "model": "hgb_regularized",
+      "target_mode": "level",
+      "training_rows": 7641,
+      "training_range": [
+        "2025-05-31 15:00:00+00:00",
+        "2026-09-03 01:00:00+00:00"
+      ],
+      "walk_forward": {
+        "pooled_improvement_pct": 8.65,
+        "smog_season_improvement_pct": 4.21,
+        "folds_beating_persistence": "9/10"
+      },
+      "available": false,
+      "test": {
+        "rows": 1759,
+        "range": [
+          "2026-09-09 02:00:00+00:00",
+          "2026-11-24 14:00:00+00:00"
+        ],
+        "mae": 51.79,
+        "rmse": 71.72,
+        "r2": 0.2104,
+        "persistence_mae": 51.41,
+        "improvement_over_persistence_pct": -0.73,
+        "months_beating_persistence": "2/3"
+      }
+    }
+  }
+}

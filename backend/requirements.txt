@@ -1,6 +1,11 @@
 fastapi==0.162.5
-uvicorn[standard]==0.54.0
+starlette==1.10.0          # imported directly (backend/errors.py)
+pydantic==2.14.3           # imported directly (backend/schemas.py)
+uvicorn[standard]==0.54.0  # ASGI server
 psycopg[binary]==3.3.9
 python-dotenv==1.2.4
-pytest==9.2.0
 httpx==0.28.1
+pandas==3.1.1
+numpy==2.5.5
+joblib==1.6.0
+scikit-learn==1.9.1        # must match the version that trained the models

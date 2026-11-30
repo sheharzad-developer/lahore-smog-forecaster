@@ -1,53 +1,57 @@
-
 import { useCallback, useEffect, useState } from "react";
-import { Wind, MapPin, Wifi, WifiOff } from "lucide-react";
+import { Wind, Activity, CalendarDays, TrendingUp } from "lucide-react";
 
 import StatCard from "../components/StatCard";
 import AirQualityChart from "../components/AirQualityChart";
-import api, {
+import {
   getApiErrorMessage,
   getForecast,
+  getSensorSummary,
   type ForecastResponse,
+  type SensorSummary,
 } from "../services/api";
 import ErrorMessage from "../components/ErrorMessage";
+import { sensorTypeLabel } from "../utils/sensorDetails";
 
-interface DashboardSummary {
-  data_type: string;
-  total_stations: number;
-  online_stations: number;
-  offline_stations: number;
-  average_pm25: number;
+function getSensorFreshness(timestamp: string) {
+  const ageHours =
+    (Date.now() - new Date(timestamp).getTime()) / (1000 * 60 * 60);
+
+  if (ageHours <= 6) {
+    return { label: "Fresh", className: "fresh" };
+  }
+
+  if (ageHours <= 12) {
+    return { label: "Delayed", className: "delayed" };
+  }
+
+  return { label: "Stale", className: "stale" };
 }
 
 const Overview = () => {
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [sensorSummary, setSensorSummary] = useState<SensorSummary | null>(null);
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forecastLoading, setForecastLoading] = useState(true);
   const [forecastError, setForecastError] = useState<string | null>(null);
 
-  const loadSummary = useCallback(() => {
+  const loadSensorSummary = useCallback(() => {
     setLoading(true);
     setError(null);
 
-    api
-      .get<DashboardSummary>("/api/summary")
-      .then((response) => {
-        setSummary(response.data);
-      })
+    getSensorSummary()
+      .then(setSensorSummary)
       .catch((err) => {
-        console.error("Summary API error:", err);
+        console.error("Sensor summary API error:", err);
         setError(getApiErrorMessage(err));
       })
-      .finally(() => {
-        setLoading(false);
-      });
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    loadSummary();
-  }, [loadSummary]);
+    loadSensorSummary();
+  }, [loadSensorSummary]);
 
   const loadForecast = useCallback(() => {
     setForecastLoading(true);
@@ -75,48 +79,58 @@ const Overview = () => {
   if (error) {
     return (
       <div className="overview">
-        <ErrorMessage message={error} onRetry={loadSummary} />
+        <ErrorMessage message={error} onRetry={loadSensorSummary} />
       </div>
     );
   }
 
-  if (!summary) {
+  if (!sensorSummary) {
     return <div className="overview">No dashboard data available.</div>;
   }
 
   return (
     <div className="overview">
+      <div className="sensor-source-label">
+        <span>Live sensor data</span>
+        <strong>{sensorSummary.station}</strong>
+        <small>
+          Source: {sensorSummary.data_source} · Sensor ID:{" "}
+          {sensorSummary.sensor_id}
+          {sensorTypeLabel(sensorSummary) && ` · ${sensorTypeLabel(sensorSummary)}`}
+        </small>
+      </div>
+
       <div className="stats-grid">
         <StatCard
-          title="Average PM2.5"
-          value={String(summary.average_pm25)}
+          title="Latest PM2.5"
+          value={sensorSummary.current_pm25.toFixed(2)}
           unit="µg/m³"
           icon={Wind}
-          description="Sample station average"
+          description={`Latest sensor reading · ${sensorSummary.latest_age_hours.toFixed(1)} hours ago`}
         />
 
         <StatCard
-          title="Total Stations"
-          value={String(summary.total_stations)}
-          unit="stations"
-          icon={MapPin}
-          description="All demonstration stations"
+          title="24-Hour Average"
+          value={sensorSummary.average_24h.toFixed(2)}
+          unit="µg/m³"
+          icon={Activity}
+          description={`${sensorSummary.hours_reported_24h} of 24 hours reported`}
         />
 
         <StatCard
-          title="Online Stations"
-          value={String(summary.online_stations)}
-          unit="stations"
-          icon={Wifi}
-          description="Currently marked online"
+          title="7-Day Average"
+          value={sensorSummary.average_7d.toFixed(2)}
+          unit="µg/m³"
+          icon={CalendarDays}
+          description={`${sensorSummary.hours_reported_7d} of 168 hours reported`}
         />
 
         <StatCard
-          title="Offline Stations"
-          value={String(summary.offline_stations)}
-          unit="stations"
-          icon={WifiOff}
-          description="Currently marked offline"
+          title="7-Day Peak"
+          value={sensorSummary.peak_7d.toFixed(2)}
+          unit="µg/m³"
+          icon={TrendingUp}
+          description={`Peak recorded · ${new Date(sensorSummary.peak_7d_time).toLocaleString()}`}
         />
       </div>
 
@@ -124,7 +138,10 @@ const Overview = () => {
         <div className="section-header">
           <div>
             <h2>AI Air Quality Forecast</h2>
-            <p>Gulberg III · Experimental ML predictions</p>
+            <p>
+              {forecast?.station ?? "Learning Alliance Intl. DHA"} ·
+              Experimental ML predictions
+            </p>
           </div>
 
           <button onClick={loadForecast} disabled={forecastLoading}>
@@ -132,18 +149,13 @@ const Overview = () => {
           </button>
         </div>
 
-        {forecastLoading && (
-          <p>Loading air quality forecast...</p>
-        )}
+        {forecastLoading && <p>Loading air quality forecast...</p>}
 
         {forecastError && (
-          <ErrorMessage
-            message={forecastError}
-            onRetry={loadForecast}
-          />
+          <ErrorMessage message={forecastError} onRetry={loadForecast} />
         )}
 
-        {forecast && !forecastLoading && (
+        {forecast && !forecastLoading && !forecastError && (
           <>
             <div className="forecast-current">
               <span>Latest PM2.5 reading</span>
@@ -153,34 +165,62 @@ const Overview = () => {
               <small>
                 Updated: {new Date(forecast.latest_reading).toLocaleString()}
               </small>
+
+              {/* A div, not a span: ".forecast-current span" would override the badge colours */}
+              {(() => {
+                const freshness = getSensorFreshness(forecast.latest_reading);
+                return (
+                  <div
+                    className={`sensor-status sensor-status-${freshness.className}`}
+                  >
+                    {freshness.label}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="forecast-grid">
-              <div className="forecast-card">
-                <span>Next 24 Hours</span>
-                <strong>{forecast.forecasts["24h"].toFixed(2)}</strong>
-                <small>µg/m³</small>
-              </div>
+              {forecast.horizons.map((horizon) => (
+                <div
+                  key={horizon.horizon_hours}
+                  className={
+                    horizon.available
+                      ? "forecast-card"
+                      : "forecast-card forecast-card-unavailable"
+                  }
+                >
+                  <span>In {horizon.horizon_hours} hours</span>
 
-              <div className="forecast-card">
-                <span>Next 48 Hours</span>
-                <strong>{forecast.forecasts["48h"].toFixed(2)}</strong>
-                <small>µg/m³</small>
-              </div>
-
-              <div className="forecast-card">
-                <span>Next 72 Hours</span>
-                <strong>{forecast.forecasts["72h"].toFixed(2)}</strong>
-                <small>µg/m³</small>
-              </div>
+                  {horizon.available && horizon.pm25 !== null ? (
+                    <>
+                      <strong>{horizon.pm25.toFixed(2)}</strong>
+                      <small>
+                        µg/m³ ·{" "}
+                        {new Date(horizon.forecast_time).toLocaleString()}
+                      </small>
+                    </>
+                  ) : (
+                    <>
+                      <strong>Unavailable</strong>
+                      <small>{horizon.reason}</small>
+                    </>
+                  )}
+                </div>
+              ))}
             </div>
           </>
         )}
 
         <p className="forecast-disclaimer">
-          Experimental ML forecasts based on one monitoring sensor in Gulberg
-          III. Predictions are not citywide measurements or official health
-          advisories.
+          Experimental ML forecasts based on one monitoring sensor (
+          {forecast?.station ?? "Learning Alliance Intl. DHA"}). Predictions are
+          not citywide measurements or official health advisories. On held-out
+          data the 24-hour forecast was only slightly more accurate than
+          assuming tomorrow equals today; longer horizons are hidden because
+          they did not outperform the persistence baseline on held-out test
+          data. Expect errors of tens of µg/m³. After very polluted hours (150
+          µg/m³ or more) the forecast tends to overestimate the next day and is
+          no better than assuming tomorrow equals today.
         </p>
       </section>
 

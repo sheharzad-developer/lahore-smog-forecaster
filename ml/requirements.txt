@@ -1,11 +1,8 @@
+# ML pipeline dependencies (data collection, training, evaluation, reports).
+# Reuses the backend pins, so scikit-learn, pandas, numpy and joblib are the
+# same versions that train the models and that the API uses to load them.
+# Install:  pip install -r ml/requirements.txt
 
-fastapi==0.162.5
-uvicorn[standard]==0.54.0
-psycopg[binary]==3.3.9
-python-dotenv==1.2.4
-pytest==9.2.0
-httpx==0.28.1
-joblib
-scikit-learn
-pandas
-numpy
+-r ../backend/requirements.txt
+requests==2.34.2      # OpenAQ collection scripts
+matplotlib==3.11.2    # analysis charts (ml/src/analyze_data.py)

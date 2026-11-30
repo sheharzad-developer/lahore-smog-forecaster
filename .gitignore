@@ -14,3 +14,19 @@ dist/
 
 # OS / editors
 .DS_Store
+
+# Runtime logs and backups
+logs/
+*.log
+*.bak
+*.tmp
+
+# Generated ML artefacts (regenerate with the commands in ml/README.md)
+ml/data/raw/
+ml/data/processed/
+ml/data/*.csv
+ml/models/*.pkl
+
+# Tooling caches
+.pytest_cache/
+*.tsbuildinfo
