@@ -1,5 +1,5 @@
 import logging
-from multiprocessing.dummy import connection
+import os
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,18 +25,46 @@ app = FastAPI(
     version="1.0.0",
 )
 
+# Local development servers (Vite dev and preview); used when ALLOWED_ORIGINS
+# is not set, so local development works without any configuration.
+DEFAULT_ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+    "http://localhost:4174",
+    "http://127.0.0.1:4174",
+]
+
+
+def allowed_origins(value: str | None) -> list[str]:
+    """Parse ALLOWED_ORIGINS: exact origins separated by commas.
+
+    Unset or empty means the local development defaults. A wildcard is never
+    accepted, so a misconfiguration cannot open the API to every site.
+    """
+    if not value or not value.strip():
+        return DEFAULT_ALLOWED_ORIGINS
+    origins = []
+    for origin in value.split(","):
+        origin = origin.strip().rstrip("/")
+        if not origin:
+            continue
+        if "*" in origin:
+            logging.getLogger("lahore_api").warning(
+                "Ignoring wildcard CORS origin %r; list exact origins instead", origin
+            )
+            continue
+        origins.append(origin)
+    return origins
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-        "http://localhost:4174",
-        "http://127.0.0.1:4174",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=allowed_origins(os.getenv("ALLOWED_ORIGINS")),
+    # The dashboard only reads data and sends no cookies or credentials.
+    allow_credentials=False,
+    allow_methods=["GET"],
     allow_headers=["*"],
 )
 
@@ -48,6 +76,16 @@ register_error_handlers(app)
 @app.get("/")
 def home():
     return {"message": "Welcome to Lahore Smog Forecaster API", "status": "running"}
+
+
+@app.get("/livez")
+def liveness():
+    """Lightweight liveness check: the process is up and answering.
+
+    Does not touch the database, so a hosting platform's restart check is not
+    tripped by a database outage. Use /health for readiness (database too).
+    """
+    return {"status": "alive"}
 
 
 @app.get("/health")
