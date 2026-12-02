@@ -1,4 +1,5 @@
 
+import functools
 from pathlib import Path
 
 import joblib
@@ -60,8 +61,14 @@ def load_models():
     return models
 
 
-# Load models once when this module is imported
-MODELS = load_models()
+@functools.cache
+def get_models() -> dict:
+    """Load the models on first use, then reuse them.
+
+    Not loaded at import time, so the API (and its tests) can start on a
+    machine without the trained model files, such as CI.
+    """
+    return load_models()
 
 
 def predict(features: pd.DataFrame) -> dict:
@@ -82,7 +89,7 @@ def predict(features: pd.DataFrame) -> dict:
 
     predictions = {}
 
-    for horizon, model in MODELS.items():
+    for horizon, model in get_models().items():
         prediction = model.predict(features)[0]
 
         predictions[f"{horizon}h"] = round(
