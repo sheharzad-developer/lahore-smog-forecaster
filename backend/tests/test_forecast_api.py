@@ -1,4 +1,8 @@
-"""Tests for /api/forecast using temporary data files (no network)."""
+"""Tests for /api/forecast, /api/readings/daily and /api/sensor-summary.
+
+The endpoints read recent readings from PostgreSQL; here the readings are
+supplied from a temporary file instead (no database or network needed).
+"""
 
 from pathlib import Path
 
@@ -6,6 +10,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+import main
 from main import app
 from services import la_forecast_service
 
@@ -24,8 +29,18 @@ def recent_readings(latest_age_hours=1.0, hours=240):
 
 @pytest.fixture
 def latest_file(tmp_path, monkeypatch):
+    """Readings written to this file are what the endpoints receive.
+
+    No file = the sensor has no readings in the database.
+    """
     path = tmp_path / "latest.csv"
-    monkeypatch.setattr(la_forecast_service, "LATEST_DATA_PATH", path)
+
+    def readings_from_file():
+        if not path.exists():
+            return pd.DataFrame(columns=["timestamp", "pm25"])
+        return pd.read_csv(path)
+
+    monkeypatch.setattr(main, "forecast_sensor_readings", readings_from_file)
     return path
 
 
@@ -75,7 +90,7 @@ def test_stale_data_returns_503(latest_file):
     assert "stale" in response.json()["detail"]
 
 
-def test_missing_data_file_returns_503(latest_file):
+def test_no_readings_returns_503(latest_file):
     response = client.get("/api/forecast")
     assert response.status_code == 503
     assert response.json()["detail"] == "Latest air quality data is unavailable."
@@ -126,7 +141,7 @@ def test_daily_readings_rejects_bad_range(latest_file):
     assert client.get("/api/readings/daily?days=30").status_code == 400
 
 
-def test_daily_readings_missing_file_returns_503(latest_file):
+def test_daily_readings_no_readings_returns_503(latest_file):
     assert client.get("/api/readings/daily").status_code == 503
 
 
@@ -160,7 +175,7 @@ def test_sensor_summary_works_with_stale_data(latest_file):
     assert body["latest_age_hours"] > 19
 
 
-def test_sensor_summary_missing_file_returns_503(latest_file):
+def test_sensor_summary_no_readings_returns_503(latest_file):
     assert client.get("/api/sensor-summary").status_code == 503
 
 

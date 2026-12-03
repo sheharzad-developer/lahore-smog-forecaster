@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+import main
 from main import app
 from services import la_forecast_service
 
@@ -27,10 +28,9 @@ def test_missing_model_files_raise_a_clear_error(no_model_files):
         la_forecast_service.get_models()
 
 
-def test_forecast_endpoint_returns_503_when_models_are_missing(tmp_path, monkeypatch):
-    latest = tmp_path / "latest.csv"
-    pd.DataFrame({"timestamp": ["2026-12-01T00:00:00Z"], "pm25": [100.0]}).to_csv(latest, index=False)
-    monkeypatch.setattr(la_forecast_service, "LATEST_DATA_PATH", latest)
+def test_forecast_endpoint_returns_503_when_models_are_missing(monkeypatch):
+    readings = pd.DataFrame({"timestamp": ["2026-12-01T00:00:00Z"], "pm25": [100.0]})
+    monkeypatch.setattr(main, "forecast_sensor_readings", lambda: readings)
 
     def missing(readings):
         raise la_forecast_service.ModelFilesMissing("Model file not found: ml/models/x.pkl")

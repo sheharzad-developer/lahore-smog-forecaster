@@ -10,15 +10,20 @@ active (`source backend/.venv/bin/activate`).
 ## 1. Architecture
 
 ```
-OpenAQ API ──hourly LaunchAgent──► ml/data/raw/learning_alliance_pm25_latest.csv
-                                          │
+OpenAQ API ──hourly collector (backend/collect_readings.py)──► PostgreSQL pm25_readings
+                                          │  last 240 hours of sensor 13154528
                                           ▼
-                    backend/services/la_forecast_service.py
+                    backend/services/la_forecast_service.py  (load_readings)
                     (features: ml/src/la_features.py, models: ml/models/learning_alliance_v2_*)
                                           │
                                           ▼
-                     FastAPI /api/forecast ──► React dashboard (Overview page)
+     FastAPI /api/forecast, /api/sensor-summary, /api/readings/daily ──► React dashboard (Overview page)
 ```
+
+Until December 2026 these endpoints read `ml/data/raw/learning_alliance_pm25_latest.csv`
+(written by `ml/src/fetch_learning_alliance_latest.py`). They now read the same readings
+from PostgreSQL; a comparison over the overlapping 240 hours found identical values,
+features, model output and summaries. The CSV script still runs but the API no longer uses it.
 
 - **Collection** (hourly) and **training** (manual) are separate. Models are never retrained automatically.
 - `ml/src/la_features.py` is the single source of feature code for training *and* live inference.

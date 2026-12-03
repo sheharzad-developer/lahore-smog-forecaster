@@ -198,6 +198,12 @@ def get_history(time_range: str):
         "readings": readings,
     }
 
+def forecast_sensor_readings() -> pd.DataFrame:
+    """Recent readings of the forecast sensor, from PostgreSQL."""
+    with get_db_connection() as connection:
+        return la_forecast_service.load_readings(connection)
+
+
 @app.get("/api/forecast")
 def get_forecast():
     """PM2.5 forecasts for the Learning Alliance (DHA) sensor.
@@ -206,15 +212,12 @@ def get_forecast():
     a reason, never as a number.
     """
 
-    data_path = la_forecast_service.LATEST_DATA_PATH
-
-    if not data_path.exists():
+    readings = forecast_sensor_readings()
+    if readings.empty:
         raise HTTPException(
             status_code=503,
             detail="Latest air quality data is unavailable.",
         )
-
-    readings = pd.read_csv(data_path)
 
     # Stale, incomplete or invalid readings are a data problem, not a
     # server bug: return 503 with the reason so the dashboard can show it.
@@ -243,16 +246,15 @@ def get_daily_readings(days: int = 7):
     if not 1 <= days <= 10:
         raise HTTPException(status_code=400, detail="days must be between 1 and 10.")
 
-    data_path = la_forecast_service.LATEST_DATA_PATH
-
-    if not data_path.exists():
+    readings = forecast_sensor_readings()
+    if readings.empty:
         raise HTTPException(
             status_code=503,
             detail="Recent air quality readings are unavailable.",
         )
 
     try:
-        return la_forecast_service.daily_averages(pd.read_csv(data_path), days)
+        return la_forecast_service.daily_averages(readings, days)
     except ValueError as exc:
         raise HTTPException(
             status_code=503,
@@ -266,16 +268,15 @@ def get_sensor_summary():
 
     /api/summary (sample stations seeded into PostgreSQL) is unchanged.
     """
-    data_path = la_forecast_service.LATEST_DATA_PATH
-
-    if not data_path.exists():
+    readings = forecast_sensor_readings()
+    if readings.empty:
         raise HTTPException(
             status_code=503,
             detail="Recent air quality readings are unavailable.",
         )
 
     try:
-        return la_forecast_service.sensor_summary(pd.read_csv(data_path))
+        return la_forecast_service.sensor_summary(readings)
     except ValueError as exc:
         raise HTTPException(
             status_code=503,
