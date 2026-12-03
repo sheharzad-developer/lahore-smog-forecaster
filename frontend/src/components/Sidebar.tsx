@@ -6,6 +6,7 @@ import {
   Activity,
   History,
   Info,
+  MessageCircle,
 } from "lucide-react";
 
 const menuItems = [
@@ -13,6 +14,7 @@ const menuItems = [
   { name: "Live Monitoring", path: "/monitoring", icon: Activity },
   { name: "Lahore Map", path: "/map", icon: Map },
   { name: "Historical Data", path: "/history", icon: History },
+  { name: "Smog Assistant", path: "/assistant", icon: MessageCircle },
   { name: "About", path: "/about", icon: Info },
 ];
 

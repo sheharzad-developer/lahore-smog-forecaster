@@ -79,6 +79,20 @@ const About = () => {
       </section>
 
       <section>
+        <h3>The smog assistant</h3>
+        <p>
+          The assistant answers questions from this project's own data. Code
+          collects the facts (current readings with their times, the last 7
+          days, the forecast and why a horizon is unavailable, the model's
+          evaluation), and a language model running locally through Ollama
+          words a short answer. Every number in the answer is checked against
+          those facts; if any is not found, or the local model isn't running,
+          the answer is given directly from the data instead. Health questions
+          are always answered from the data without the language model.
+        </p>
+      </section>
+
+      <section>
         <h3>Limitations</h3>
         <ul>
           <li>
@@ -111,6 +125,8 @@ const About = () => {
           <span>pandas</span>
           <span>scikit-learn</span>
           <span>OpenAQ API</span>
+          <span>Ollama</span>
+          <span>Vitest</span>
           <span>GitHub Actions</span>
         </div>
       </section>

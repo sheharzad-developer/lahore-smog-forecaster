@@ -2,6 +2,7 @@ import logging
 import os
 
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from psycopg import Error as PsycopgError
@@ -12,7 +13,7 @@ from schemas import HistoryResponse, StationsResponse, SummaryResponse
 
 import pandas as pd
 
-from services import data_status, la_forecast_service, openaq, readings_history
+from services import assistant, assistant_tools, data_status, la_forecast_service, openaq, readings_history
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,9 +63,9 @@ def allowed_origins(value: str | None) -> list[str]:
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins(os.getenv("ALLOWED_ORIGINS")),
-    # The dashboard only reads data and sends no cookies or credentials.
+    # The dashboard sends no cookies or credentials.
     allow_credentials=False,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],  # POST only for /api/assistant
     allow_headers=["*"],
 )
 
@@ -212,6 +213,23 @@ def forecast_sensor_readings() -> pd.DataFrame:
     """Recent readings of the forecast sensor, from PostgreSQL."""
     with get_db_connection() as connection:
         return la_forecast_service.load_readings(connection)
+
+
+class AssistantQuestion(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+
+
+@app.post("/api/assistant")
+def ask_assistant(body: AssistantQuestion):
+    """Answer a question from the project's own data (local model via Ollama).
+
+    Facts are gathered by code; the answer is checked against them, and a
+    template answer from the same facts is used if the model is unavailable
+    or its answer cannot be verified. Read-only: nothing is stored.
+    """
+    with get_db_connection() as connection:
+        facts = assistant_tools.gather_facts(connection)
+    return assistant.answer(body.question.strip(), facts)
 
 
 @app.get("/api/forecast")

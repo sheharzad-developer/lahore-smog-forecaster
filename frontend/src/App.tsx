@@ -13,6 +13,7 @@ const Monitoring = lazy(() => import("./pages/Monitoring"));
 const LahoreMap = lazy(() => import("./pages/LahoreMap"));
 const History = lazy(() => import("./pages/History"));
 const About = lazy(() => import("./pages/About"));
+const Assistant = lazy(() => import("./pages/Assistant"));
 
 const AppLayout = () => {
   return (
@@ -34,6 +35,7 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="/" element={<Overview />} />
           <Route path="/history" element={<History />} />
+          <Route path="/assistant" element={<Assistant />} />
           <Route path="/about" element={<About />} />
           <Route path="/monitoring" element={<Monitoring />} />
           <Route path="/map" element={<LahoreMap />} />
