@@ -18,6 +18,12 @@ from services.openaq_records import log_rejections, validate_hourly_record
 PAGE_LIMIT = 1000
 REQUEST_DELAY_SECONDS = 1.1  # OpenAQ allows about 60 requests per minute
 
+# Temporary failures (network down, timeouts, rate limits, OpenAQ server
+# errors) are retried after these waits; anything else fails immediately.
+RETRY_DELAYS_SECONDS = (5, 20)
+MAX_RETRY_AFTER_SECONDS = 60
+RETRY_STATUS_CODES = {429, 500, 502, 503, 504}
+
 logger = logging.getLogger("lahore_api")
 
 
@@ -27,6 +33,50 @@ def make_client() -> httpx.Client:
         headers={"X-API-Key": _api_key()},
         timeout=REQUEST_TIMEOUT_SECONDS,
     )
+
+
+def get_with_retry(client: httpx.Client, url: str, params: dict) -> httpx.Response:
+    """GET with retries for temporary failures. Raises the last error."""
+    for attempt, wait in enumerate((*RETRY_DELAYS_SECONDS, None), start=1):
+        try:
+            response = client.get(url, params=params)
+            response.raise_for_status()
+            return response
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code not in RETRY_STATUS_CODES or wait is None:
+                raise
+            retry_after = exc.response.headers.get("Retry-After", "")
+            if retry_after.isdigit():
+                wait = min(int(retry_after), MAX_RETRY_AFTER_SECONDS)
+            reason = f"HTTP {exc.response.status_code}"
+        except httpx.TransportError as exc:
+            if wait is None:
+                raise
+            reason = f"{type(exc).__name__}: {exc}"
+        logger.warning("OpenAQ request failed (attempt %s, %s); retrying in %ss",
+                       attempt, reason, wait)
+        time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+def describe_error(exc: Exception) -> tuple[str, str]:
+    """(kind, what to do) for a failed collection, for logs and summaries."""
+    if isinstance(exc, httpx.TransportError):
+        return ("network", "OpenAQ unreachable (Mac asleep or offline?). Each run re-fetches "
+                "the last 48 hours, so nothing is lost if it recovers within 48 hours; "
+                "after a longer outage run backend/backfill_readings.py.")
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code in (401, 403):
+            return ("auth", "OpenAQ refused the API key: check OPENAQ_API_KEY in backend/.env.")
+        if code == 429:
+            return ("rate_limited", "OpenAQ rate limit reached; the next hourly run will retry.")
+        if code >= 500:
+            return ("openaq_server", "OpenAQ server error; the next hourly run will retry.")
+        return ("http", f"OpenAQ answered HTTP {code}.")
+    if isinstance(exc, ValueError):
+        return ("bad_response", "OpenAQ sent a response that could not be read.")
+    return ("unexpected", "Unexpected error; see the traceback above.")
 
 
 def fetch_hours(client: httpx.Client, sensor_id: int, start: datetime, end: datetime,
@@ -42,7 +92,8 @@ def fetch_hours(client: httpx.Client, sensor_id: int, start: datetime, end: date
     page = 1
 
     while True:
-        response = client.get(
+        response = get_with_retry(
+            client,
             f"/sensors/{sensor_id}/hours",
             params={
                 "datetime_from": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -51,7 +102,6 @@ def fetch_hours(client: httpx.Client, sensor_id: int, start: datetime, end: date
                 "page": page,
             },
         )
-        response.raise_for_status()
         batch = response.json().get("results", [])
 
         for item in batch:
@@ -93,27 +143,38 @@ def collect(conn, client: httpx.Client, start: datetime, end: datetime | None = 
             station_sensors: dict = STATION_SENSORS, delay: float = REQUEST_DELAY_SECONDS) -> list[dict]:
     """Fetch and store every mapped station's readings between start and end.
 
-    One station failing is logged and reported; the others still run.
+    One station failing is logged and reported; the others still run. If
+    OpenAQ cannot be reached at all (after retries), the remaining sensors
+    are reported as skipped instead of each waiting through its own retries.
     """
     end = end or datetime.now(timezone.utc)
     summary = []
+    network_down = None
 
     for station_id, info in station_sensors.items():
         sensor_id = info["sensor_id"]
+        row = {"station_id": station_id, "sensor_id": sensor_id, "fetched": 0,
+               "added": 0, "rejected": {}, "error": None, "error_kind": None, "error_hint": None}
+        if network_down:
+            row.update(error=f"skipped: {network_down[0]}", error_kind="network",
+                       error_hint=network_down[1])
+            summary.append(row)
+            continue
+
         rejected = Counter()
         try:
             rows = fetch_hours(client, sensor_id, start, end, delay, rejected=rejected)
-            added = store_readings(conn, station_id, sensor_id, rows)
-            summary.append({"station_id": station_id, "sensor_id": sensor_id,
-                            "fetched": len(rows), "added": added,
-                            "rejected": dict(rejected), "error": None})
+            row.update(fetched=len(rows), added=store_readings(conn, station_id, sensor_id, rows))
         except (httpx.HTTPError, ValueError) as exc:
             conn.rollback()
-            logger.warning("Collecting sensor %s failed: %s", sensor_id, exc)
-            summary.append({"station_id": station_id, "sensor_id": sensor_id,
-                            "fetched": 0, "added": 0,
-                            "rejected": dict(rejected), "error": str(exc)})
+            kind, hint = describe_error(exc)
+            logger.warning("Collecting sensor %s failed (%s): %s", sensor_id, kind, exc)
+            row.update(error=str(exc), error_kind=kind, error_hint=hint)
+            if kind == "network":
+                network_down = (str(exc), hint)
+        row["rejected"] = dict(rejected)
         log_rejections(rejected, f"sensor {sensor_id}")
+        summary.append(row)
         time.sleep(delay)
 
     return summary
