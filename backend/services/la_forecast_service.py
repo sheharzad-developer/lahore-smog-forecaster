@@ -21,7 +21,10 @@ from services.openaq import details_for_sensor
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MODEL_DIR = PROJECT_ROOT / "ml" / "models"
 METADATA_PATH = MODEL_DIR / "learning_alliance_v2_metadata.json"
-LATEST_DATA_PATH = PROJECT_ROOT / "ml" / "data" / "raw" / "learning_alliance_pm25_latest.csv"
+# Readings come from PostgreSQL (pm25_readings, filled hourly by
+# backend/collect_readings.py). 240 hours covers the longest feature window
+# (168 h) and the longest daily view (10 days).
+READINGS_WINDOW_HOURS = 240
 
 # Shared feature code lives with the ML pipeline
 sys.path.insert(0, str(PROJECT_ROOT / "ml" / "src"))
@@ -64,6 +67,35 @@ def get_models() -> dict:
     return models
 
 
+
+
+def load_readings(connection, sensor_id: int | None = None,
+                  hours: int = READINGS_WINDOW_HOURS) -> pd.DataFrame:
+    """Hourly readings of the forecast sensor from PostgreSQL.
+
+    Returns columns timestamp (UTC) and pm25, oldest first: the same shape the
+    feature code expects. The window ends at the newest stored reading, not at
+    "now", so old data is still returned and the freshness check in
+    latest_features() decides whether a forecast may be made from it.
+    An empty frame means the sensor has no readings at all.
+    """
+    if sensor_id is None:
+        sensor_id = METADATA["sensor"]["sensor_id"]
+    rows = connection.execute(
+        """
+        SELECT measured_at, pm25
+        FROM pm25_readings
+        WHERE sensor_id = %(sensor_id)s
+          AND measured_at > (
+              SELECT max(measured_at) FROM pm25_readings WHERE sensor_id = %(sensor_id)s
+          ) - make_interval(hours => %(hours)s)
+        ORDER BY measured_at
+        """,
+        {"sensor_id": sensor_id, "hours": hours},
+    ).fetchall()
+    readings = pd.DataFrame(rows, columns=["timestamp", "pm25"])
+    readings["timestamp"] = pd.to_datetime(readings["timestamp"], utc=True)
+    return readings
 
 
 def latest_features(readings: pd.DataFrame) -> tuple[pd.DataFrame, pd.Timestamp]:
