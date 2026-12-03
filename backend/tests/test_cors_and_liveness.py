@@ -56,7 +56,15 @@ def test_unknown_origin_is_refused():
     assert "access-control-allow-origin" not in response.headers
 
 
-def test_only_get_requests_are_allowed_cross_origin():
+def test_post_is_allowed_cross_origin_for_the_assistant():
+    response = client.options("/api/assistant", headers={
+        "Origin": "http://localhost:5173",
+        "Access-Control-Request-Method": "POST",
+    })
+    assert response.status_code == 200
+
+
+def test_other_methods_are_refused_cross_origin():
     response = client.options("/livez", headers={
         "Origin": "http://localhost:5173",
         "Access-Control-Request-Method": "DELETE",

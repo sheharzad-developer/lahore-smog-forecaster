@@ -18,6 +18,7 @@
 
 .sidebar h2 {
   margin-bottom: 40px;
+  color: white; /* the global heading colour is dark */
 }
 
 .sidebar nav {
@@ -1462,4 +1463,142 @@
 .data-status-sensors small {
   color: #64748b;
   font-size: 12px;
+}
+
+/* Smog assistant */
+
+.assistant-page {
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+}
+
+.assistant-page > p {
+  color: #6b7280;
+  line-height: 1.6;
+  margin: 8px 0 18px;
+  max-width: 760px;
+}
+
+.assistant-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.assistant-suggestions button {
+  padding: 7px 12px;
+  border: 1px solid #d5e3ff;
+  border-radius: 16px;
+  background: #eef4ff;
+  color: #1d4ed8;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.assistant-suggestions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.assistant-form {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.assistant-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.assistant-form button {
+  padding: 0 18px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assistant-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.assistant-thinking {
+  color: #64748b;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.assistant-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-answer {
+  padding: 16px 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.assistant-question {
+  color: #1e293b;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.assistant-text {
+  color: #334155;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.assistant-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.assistant-sources {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.assistant-disclaimer {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #92400e;
+}
+
+@media (max-width: 480px) {
+  .assistant-page {
+    padding: 18px;
+  }
+
+  .assistant-form {
+    flex-direction: column;
+  }
+
+  .assistant-form button {
+    height: 42px;
+  }
 }

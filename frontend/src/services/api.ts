@@ -265,4 +265,31 @@ export async function getDataStatus(): Promise<DataStatusResponse> {
   return response.data;
 }
 
+
+export interface AssistantSource {
+  label: string;
+  as_of: string | null;
+}
+
+export interface AssistantAnswer {
+  question: string;
+  answer: string;
+  method: "local_model" | "template";
+  note: string | null;
+  model: string;
+  sources: AssistantSource[];
+  disclaimer: string;
+  facts_gathered_at: string;
+}
+
+// The local model can take a while, especially on its first question
+export async function askAssistant(question: string): Promise<AssistantAnswer> {
+  const response = await api.post<AssistantAnswer>(
+    "/api/assistant",
+    { question },
+    { timeout: 120000 },
+  );
+  return response.data;
+}
+
 export default api;
