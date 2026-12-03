@@ -227,7 +227,7 @@ def get_forecast():
         logging.getLogger("lahore_api").error("Forecast unavailable: %s", exc)
         raise HTTPException(
             status_code=503,
-            detail="Forecast unavailable: the trained model files are missing.",
+            detail="Forecast unavailable: the trained model files are missing or failed verification.",
         ) from exc
     except ValueError as exc:
         logging.getLogger("lahore_api").warning("Forecast unavailable: %s", exc)

@@ -1,0 +1,13 @@
+{
+  "description": "Trained model files the API needs in production. They are not stored in Git; backend/fetch_models.py downloads them from this GitHub Release and checks each SHA-256 before use. Only horizons marked available in learning_alliance_v2_metadata.json are listed.",
+  "repository": "sheharzad-developer/lahore-smog-forecaster",
+  "release_tag": "models-la-v2",
+  "scikit_learn": "1.9.1",
+  "files": [
+    {
+      "name": "learning_alliance_v2_24h.pkl",
+      "sha256": "aabf3e1da879b80f2832635a0f828369a0d250c68f91edcf1f251d77aa168fcc",
+      "bytes": 5537297
+    }
+  ]
+}
