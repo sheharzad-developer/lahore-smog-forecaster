@@ -237,7 +237,7 @@ regenerating anything. All commands run from the project root with
 | `ml/data/raw/learning_alliance_pm25.csv` | `python ml/src/collect_learning_alliance.py` (edit `datetime_to` first) |
 | `ml/data/raw/learning_alliance_pm25_latest.csv` | `python ml/src/fetch_learning_alliance_latest.py` (also runs hourly via LaunchAgent) |
 | `ml/data/processed/learning_alliance_*` | `python ml/src/prepare_learning_alliance.py` then `python ml/src/split_learning_alliance.py` |
-| `ml/models/learning_alliance_v2_*.pkl` | `python ml/src/la_experiments.py` then `python ml/src/la_train_final.py` |
+| `ml/models/learning_alliance_v2_*.pkl` | `python ml/src/la_experiments.py` then `python ml/src/la_train_final.py`. To get the **released** 24h model instead of retraining (as the server does), run `python backend/fetch_models.py`: it downloads the files listed in `ml/models/release_manifest.json` from the `models-la-v2` GitHub Release and checks each SHA-256. The API also re-checks the checksum before loading a model, and refuses a file that does not match. |
 | `ml/data/raw/model_town_13192746_pm25.csv` | `python ml/src/station_pipeline.py model_town export` (from PostgreSQL, see section 12) |
 | `ml/models/model_town_v2_*.pkl` | `python ml/src/station_pipeline.py model_town experiments` then `... train` |
 | Gulberg pipeline (`gulberg_pm25.csv`, `model_*_{24,48,72}h.csv`, `gradient_boosting_*.pkl`) | `collect_data.py` → `prepare_data.py` → `split_data.py` → `prepare_model_data.py {24,48,72}` → `tune_gradient_boosting.py {24,48,72}` (the Gulberg III sensor stopped reporting on 2026-11-26) |

@@ -17,6 +17,7 @@ import pandas as pd
 
 from services.prediction_service import MAX_DATA_AGE_HOURS, validate_data_freshness
 from services.openaq import details_for_sensor
+from services import model_files
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MODEL_DIR = PROJECT_ROOT / "ml" / "models"
@@ -44,6 +45,10 @@ class ModelFilesMissing(RuntimeError):
     """The trained model files are not on this machine (they are not in Git)."""
 
 
+class ModelFileCorrupt(ModelFilesMissing):
+    """A model file is present but does not match its release checksum."""
+
+
 @functools.cache
 def get_models() -> dict:
     """Load the horizons that passed the test gate, on first use.
@@ -59,6 +64,11 @@ def get_models() -> dict:
         path = MODEL_DIR / info["model_file"]
         if not path.exists():
             raise ModelFilesMissing(f"Model file not found: ml/models/{info['model_file']}")
+        # Unpickling runs code: only load a file that matches its release checksum
+        try:
+            model_files.verify(path, model_files.load_manifest())
+        except model_files.ModelFileInvalid as exc:
+            raise ModelFileCorrupt(str(exc)) from exc
         model = joblib.load(path)
         if list(model.feature_names_in_) != FEATURES:
             raise ValueError(f"Feature mismatch in {horizon}-hour v2 model.")
