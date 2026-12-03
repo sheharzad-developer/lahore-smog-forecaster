@@ -6,6 +6,7 @@ Only horizons that passed the held-out test gate are predicted; the
 others are reported as unavailable instead of returning a number.
 """
 
+import functools
 import json
 import sys
 from pathlib import Path
@@ -32,25 +33,37 @@ UNAVAILABLE_REASON = (
 )
 
 
-def load_models():
-    metadata = json.loads(METADATA_PATH.read_text())
-    features = metadata["features"]
-    models = {}
+METADATA = json.loads(METADATA_PATH.read_text())
+FEATURES = METADATA["features"]
 
-    for horizon, info in metadata["horizons"].items():
+
+class ModelFilesMissing(RuntimeError):
+    """The trained model files are not on this machine (they are not in Git)."""
+
+
+@functools.cache
+def get_models() -> dict:
+    """Load the horizons that passed the test gate, on first use.
+
+    Not loaded at import time, so the API (and its tests) can start on a
+    machine without the trained model files, such as CI.
+    """
+    models = {}
+    for horizon, info in METADATA["horizons"].items():
         if not info.get("available"):
             continue
 
-        model = joblib.load(MODEL_DIR / info["model_file"])
-        if list(model.feature_names_in_) != features:
+        path = MODEL_DIR / info["model_file"]
+        if not path.exists():
+            raise ModelFilesMissing(f"Model file not found: ml/models/{info['model_file']}")
+        model = joblib.load(path)
+        if list(model.feature_names_in_) != FEATURES:
             raise ValueError(f"Feature mismatch in {horizon}-hour v2 model.")
         models[int(horizon)] = model
 
-    return metadata, models
+    return models
 
 
-METADATA, MODELS = load_models()
-FEATURES = METADATA["features"]
 
 
 def latest_features(readings: pd.DataFrame) -> tuple[pd.DataFrame, pd.Timestamp]:
@@ -75,13 +88,14 @@ def forecast(readings: pd.DataFrame) -> dict:
     latest, latest_timestamp = latest_features(readings)
     current_pm25 = float(latest["pm25"].iloc[0])
 
+    models = get_models()
     horizons = []
     for horizon_key, info in METADATA["horizons"].items():
         horizon = int(horizon_key)
         entry = {
             "horizon_hours": horizon,
             "forecast_time": (latest_timestamp + pd.Timedelta(hours=horizon)).isoformat(),
-            "available": horizon in MODELS,
+            "available": horizon in models,
             "pm25": None,
             "reason": None,
             "model": info["model"],
@@ -90,8 +104,8 @@ def forecast(readings: pd.DataFrame) -> dict:
                 info.get("test", {}).get("improvement_over_persistence_pct"),
         }
 
-        if horizon in MODELS:
-            raw = float(MODELS[horizon].predict(latest[FEATURES])[0])
+        if horizon in models:
+            raw = float(models[horizon].predict(latest[FEATURES])[0])
             if info["target_mode"] == "change":
                 raw += current_pm25
             entry["pm25"] = round(max(0.0, raw), 2)

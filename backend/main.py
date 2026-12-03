@@ -182,6 +182,12 @@ def get_forecast():
     # server bug: return 503 with the reason so the dashboard can show it.
     try:
         return la_forecast_service.forecast(readings)
+    except la_forecast_service.ModelFilesMissing as exc:
+        logging.getLogger("lahore_api").error("Forecast unavailable: %s", exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Forecast unavailable: the trained model files are missing.",
+        ) from exc
     except ValueError as exc:
         logging.getLogger("lahore_api").warning("Forecast unavailable: %s", exc)
         raise HTTPException(

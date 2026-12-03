@@ -149,6 +149,9 @@ def test_model_feature_order_matches_training():
         pytest.skip("v2 models not trained")
     metadata = json.loads(metadata_path.read_text())
     assert metadata["features"] == EXTENDED_FEATURES
+    # The metadata is in Git but the .pkl files are not (e.g. on CI)
+    if not all((MODELS / info["model_file"]).exists() for info in metadata["horizons"].values()):
+        pytest.skip("trained .pkl model files not present")
     for info in metadata["horizons"].values():
         model = joblib.load(MODELS / info["model_file"])
         assert list(model.feature_names_in_) == EXTENDED_FEATURES
