@@ -3,6 +3,7 @@ import { Wind, Activity, CalendarDays, TrendingUp } from "lucide-react";
 
 import StatCard from "../components/StatCard";
 import AirQualityChart from "../components/AirQualityChart";
+import DataStatus from "../components/DataStatus";
 import {
   getApiErrorMessage,
   getForecast,
@@ -99,6 +100,8 @@ const Overview = () => {
           {sensorTypeLabel(sensorSummary) && ` · ${sensorTypeLabel(sensorSummary)}`}
         </small>
       </div>
+
+      <DataStatus />
 
       <div className="stats-grid">
         <StatCard
