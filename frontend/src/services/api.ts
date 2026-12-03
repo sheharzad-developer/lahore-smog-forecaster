@@ -235,4 +235,34 @@ export async function getReadingsStations(): Promise<ReadingsStation[]> {
   return response.data.stations;
 }
 
+
+export type DataFreshness = "fresh" | "delayed" | "stale" | "no_data";
+
+export interface SensorDataStatus {
+  station_id: number;
+  sensor_id: number;
+  name: string;
+  used_by_forecast: boolean;
+  latest_reading: string | null; // null when nothing is stored
+  age_hours: number | null;
+  status: DataFreshness;
+  missing_hours: { "24h": number; "7d": number };
+}
+
+export interface DataStatusResponse {
+  checked_at: string;
+  overall: "ok" | "degraded" | "stale";
+  thresholds_hours: { fresh: number; stale_after: number };
+  collector: {
+    last_new_reading_stored_at: string | null;
+    hours_since_last_new_reading: number | null;
+  };
+  sensors: SensorDataStatus[];
+}
+
+export async function getDataStatus(): Promise<DataStatusResponse> {
+  const response = await api.get<DataStatusResponse>("/api/status");
+  return response.data;
+}
+
 export default api;

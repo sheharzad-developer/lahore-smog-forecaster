@@ -12,7 +12,7 @@ from schemas import HistoryResponse, StationsResponse, SummaryResponse
 
 import pandas as pd
 
-from services import la_forecast_service, openaq, readings_history
+from services import data_status, la_forecast_service, openaq, readings_history
 
 logging.basicConfig(
     level=logging.INFO,
@@ -102,6 +102,16 @@ def health_check():
         )
 
     return {"status": "healthy", "database": "connected"}
+
+
+@app.get("/api/status")
+def get_data_status():
+    """How current each sensor's stored readings are, and when the collector last stored one.
+
+    A database error becomes the standard 503 response (errors.py).
+    """
+    with get_db_connection() as connection:
+        return data_status.load_status(connection)
 
 
 @app.get("/api/stations", response_model=StationsResponse)

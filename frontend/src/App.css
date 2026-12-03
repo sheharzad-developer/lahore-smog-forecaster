@@ -1404,3 +1404,62 @@
   color: #6b7280;
   font-size: 11px;
 }
+
+/* Data freshness strip (Overview) */
+
+.data-status {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.data-status-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.data-status-header small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.data-status-sensors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.data-status-sensors li {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+}
+
+.data-status-sensors strong {
+  color: #1e293b;
+  font-size: 13px;
+}
+
+.data-status-sensors em {
+  color: #2563eb;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.data-status-sensors small {
+  color: #64748b;
+  font-size: 12px;
+}
