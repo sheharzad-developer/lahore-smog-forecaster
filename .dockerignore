@@ -1,0 +1,30 @@
+# Keep the build context small and free of secrets and local data.
+# The Dockerfile copies only what the API needs; this list is a second guard.
+
+# Secrets: settings come from the hosting platform's environment variables
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local environments, caches, logs
+**/.venv
+**/.venv-*
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/logs
+**/*.log
+
+# Model files and data: the model is downloaded and verified during the build
+**/*.pkl
+ml/data
+ml/notebooks
+ml/reports
+
+# Not part of the backend image
+.git
+.github
+frontend
+node_modules
+**/node_modules
+**/.DS_Store
